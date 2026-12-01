@@ -27,8 +27,8 @@ const fallbackPreview = storedPreview ? screenshotPreview : '';
         class="pf-card__shot"
         width="900"
         height="1200"
-        loading="eager" fetchpriority="high"
-        decoding="sync"
+        loading={item.slug === "azarakhsh-astro" ? "eager" : "lazy"} fetchpriority={item.slug === "azarakhsh-astro" ? "high" : "auto"}
+        decoding={item.slug === "azarakhsh-astro" ? "sync" : "async"}
         style="object-fit:cover;object-position:top"
       />
     )}
