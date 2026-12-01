@@ -22,7 +22,7 @@ const fallbackPreview = storedPreview ? screenshotPreview : '';
       <img
         src={previewSrc}
         data-fallback={fallbackPreview}
-        onerror="if(this.dataset.fallback){const fallback=this.dataset.fallback;this.dataset.fallback='';this.src=fallback;}else{this.style.display='none';this.nextElementSibling.hidden=false;}"
+        onerror="if(this.dataset.fallback){const fallback=this.dataset.fallback;this.dataset.fallback='';this.src=fallback;}else{this.style.display='none';const placeholder=this.parentElement.querySelector('.pf-card__placeholder');if(placeholder)placeholder.hidden=false;}"
         alt={`${item.title} — نمونه‌کار کافه دانش`}
         class="pf-card__shot"
         width="900"
