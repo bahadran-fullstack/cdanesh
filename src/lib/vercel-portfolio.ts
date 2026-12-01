@@ -216,7 +216,7 @@ async function fetchPortfolioFromVercel(
   return visible
     .map((entry, index) => ({
       ...metadataFor(entry.project, localItems, databaseItems, index + 1),
-      liveUrl: entry.liveUrl,
+      liveUrl: localItems.find((item) => item.slug === entry.project.name.toLowerCase())?.liveUrl || entry.liveUrl,
     }))
     .sort((a, b) => a.sort - b.sort);
 }
