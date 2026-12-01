@@ -294,5 +294,22 @@
     "liveUrl": "https://studio.cdanesh.ir",
     "status": "published",
     "sort": 16
+  },
+  {
+    "slug": "azarakhsh-astro",
+    "title": "آذرخش",
+    "excerpt": "وب‌سایت رسمی آذرخش؛ پروژه طراحی و توسعه وب‌سایت با کافه دانش.",
+    "description": "وب‌سایت آذرخش که توسط کافه دانش طراحی و توسعه شده است. مشاهده نسخه اصلی سایت آذرخش.",
+    "category": "سایت شرکتی",
+    "tags": [
+      "طراحی اختصاصی",
+      "Astro",
+      "سایت شرکتی"
+    ],
+    "cover": "/img/pf/azarakhsh-astro.webp",
+    "preview": "/img/pf/azarakhsh-astro.webp",
+    "liveUrl": "https://azar1866.com/",
+    "status": "published",
+    "sort": 17
   }
 ]
