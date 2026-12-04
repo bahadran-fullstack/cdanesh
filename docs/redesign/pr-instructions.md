@@ -4,7 +4,7 @@
 
 لینک ساخت PR (مالک مخزن فقط دکمهٔ «Create pull request» را می‌زند):
 
-**https://github.com/rasoolbahadran-stack/cdanesh/compare/main...feat/admin-showcase-redesign-20261121**
+**https://github.com/bahadran-fullstack/cdanesh/compare/main...feat/admin-showcase-redesign-20261121**
 
 - **base:** `main` · **compare:** `feat/admin-showcase-redesign-20261121`
 - عنوان پیشنهادی: `بازطراحی پنل مدیریت با زبان طراحی نسخهٔ Next.js Showcase — بدون تغییر در داده، API و احراز هویت`
