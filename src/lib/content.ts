@@ -186,7 +186,7 @@ export const SITE = {
   phoneIntl: '+989165806207',
   address: 'بوشهر، خیابان شهید رجایی',
   designer: 'Rasool Bahadoran',
-  github: 'https://github.com/rasoolbahadran-stack',
+  github: 'https://github.com/bahadran-fullstack',
   year: '۱۴۰۵',
 };
 
