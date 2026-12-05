@@ -145,6 +145,7 @@ const kpiCards = [
   { href: '/admin/pages', icon: ADMIN_ICONS.pages, cls: 'k-purple', label: 'صفحه منتشرشده', value: fa(counts.pagesPub), sub: `${fa(counts.pagesDraft)} پیش‌نویس` },
   { href: '/admin/portfolio', icon: ADMIN_ICONS.portfolio, cls: 'k-green', label: 'نمونه‌کار منتشرشده', value: fa(counts.portfolio), sub: `${fa(counts.services)} خدمت ثبت‌شده` },
   { href: '/admin/messages', icon: ADMIN_ICONS.messages, cls: 'k-blue', label: 'درخواست و پیام', value: fa(counts.messages), sub: `${fa(counts.unread)} خوانده‌نشده` },
+  { href: '/admin/content-calendar', icon: ADMIN_ICONS.clock, cls: 'k-purple', label: 'تقویم محتوا', value: '—', sub: 'برنامه اجرایی محتوای کافه دانش' },
 ];
 
 const lastActivity = activity.length ? faDate(activity[0].created_at, true) : '—';
