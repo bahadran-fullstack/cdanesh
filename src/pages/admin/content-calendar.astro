@@ -1,0 +1,547 @@
+---
+/* ==========================================================================
+   کافه دانش — صفحه مدیریت تقویم اجرایی محتوای کافه دانش
+   فقط و فقط برای مدیر اصلی سایت (محفظه می‌شود توسط میان‌افزار و API).
+   هیچ دادهٔ تقویم در HTML عمومی، sitemap یا API عمومی 드러날 نمی‌شود.
+   ========================================================================== */
+export const prerender = false;
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { q } from '../../lib/db';
+import {
+  CONTENT_STATUS_LABEL, CONTENT_STATUS_COLOR,
+  CONTENT_TYPE_LABEL, CONTENT_TYPE_COLOR,
+  CONTENT_PRIORITY_LABEL, CONTENT_PRIORITY_COLOR,
+  DAYS_OF_WEEK_FA,
+} from '../../lib/types';
+import { faNum as fa } from '../../lib/persian';
+
+const ALLOWED_STATUSES = [
+  'planned', 'in_production', 'draft', 'needs_admin_review', 'approved',
+  'ready_to_publish', 'published', 'paused',
+];
+
+type Row = Record<string, unknown>;
+let items: Row[] = [];
+try {
+  items = await q<Row>(
+    `SELECT id, title, subject, content_type, execute_date, priority, status, notes,
+            checklist, content_json, article_id, created_by, created_at, updated_at
+       FROM content_calendar
+       ORDER BY execute_date ASC, id ASC`,
+  );
+} catch { items = []; }
+
+const faDate = (v: unknown) => {
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric', month: 'long', day: 'numeric',
+    }).format(new Date(String(v)));
+  } catch { return '—'; }
+};
+const faDateShort = (v: unknown) => {
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric', month: 'numeric', day: 'numeric',
+    }).format(new Date(String(v)));
+  } catch { return '—'; }
+};
+const statusLabel = (s: unknown) => CONTENT_STATUS_LABEL[String(s) as keyof typeof CONTENT_STATUS_LABEL] || String(s);
+const typeLabel = (t: unknown) => CONTENT_TYPE_LABEL[String(t) as keyof typeof CONTENT_TYPE_LABEL] || String(t);
+const priorityLabel = (p: unknown) => CONTENT_PRIORITY_LABEL[String(p) as keyof typeof CONTENT_PRIORITY_LABEL] || String(p);
+const statusColor = (s: unknown) => CONTENT_STATUS_COLOR[String(s) as keyof typeof CONTENT_STATUS_COLOR] || '#64748b';
+const typeColor = (t: unknown) => CONTENT_TYPE_COLOR[String(t) as keyof typeof CONTENT_TYPE_COLOR] || '#64748b';
+const priorityColor = (p: unknown) => CONTENT_PRIORITY_COLOR[String(p) as keyof typeof CONTENT_PRIORITY_COLOR] || '#94a3b8';
+
+/* گروه‌بندی آیتم‌ها بر اساس تاریخ اجرا */
+const byDate = new Map<string, Row[]>();
+for (const it of items) {
+  const d = String(it.execute_date || '').slice(0, 10);
+  if (!byDate.has(d)) byDate.set(d, []);
+  byDate.get(d)!.push(it);
+}
+
+const counts = {
+  total: items.length,
+  planned: items.filter(i => i.status === 'planned').length,
+  in_production: items.filter(i => i.status === 'in_production').length,
+  draft: items.filter(i => i.status === 'draft').length,
+  needs_admin_review: items.filter(i => i.status === 'needs_admin_review').length,
+  approved: items.filter(i => i.status === 'approved').length,
+  ready_to_publish: items.filter(i => i.status === 'ready_to_publish').length,
+  published: items.filter(i => i.status === 'published').length,
+  paused: items.filter(i => i.status === 'paused').length,
+};
+const remaining = counts.total - counts.published - counts.paused;
+const donePct = counts.total ? Math.round((counts.published / counts.total) * 100) : 0;
+---
+<AdminLayout title="برنامه اجرایی محتوا" crumb="داشبورد › برنامه اجرایی محتوا">
+<style>
+  .cc-wrap{padding:22px;max-width:1600px;margin:auto;display:grid;gap:18px}
+  .cc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .cc-head h2{margin:0;font-size:21px;color:var(--a-navy)}
+  .cc-head p{margin:4px 0 0;color:var(--a-muted);font-size:12.5px}
+  .cc-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .cc-view-toggle{display:inline-flex;gap:6px;border:1px solid var(--a-line);border-radius:10px;background:#fff;padding:4px}
+  .cc-view-toggle button{border:none;background:transparent;padding:6px 12px;font:inherit;font-size:12px;color:var(--a-muted);cursor:pointer;border-radius:7px}
+  .cc-view-toggle button.active{background:var(--a-brand-soft);color:var(--a-brand-strong);font-weight:700}
+  .cc-nav{display:flex;align-items:center;gap:10px}
+  .cc-date{font-weight:800;color:var(--a-ink);font-size:14px}
+  .cc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cc-day{min-height:150px;border:1px solid var(--a-line);border-radius:12px;background:#fff;position:relative;padding:8px;vertical-align:top}
+  .cc-day.today{outline:2px solid var(--a-brand);outline-offset:-2px}
+  .cc-day-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:11px}
+  .cc-day-date{font-weight:800;color:var(--a-navy)}
+  .cc-day-weekday{color:var(--a-muted)}
+  .cc-day-empty{min-height:140px;border:1px dashed var(--a-line);border-radius:12px;background:var(--a-soft);color:var(--a-muted);font-size:11px;display:grid;place-items:center}
+  .cc-task{min-height:auto;border:1px solid var(--a-line);border-radius:8px;background:#fff;margin-bottom:6px;padding:7px 9px;position:relative;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+  .cc-task:hover{border-color:var(--a-brand);box-shadow:0 4px 10px rgba(244,37,123,.08)}
+  .cc-task.done{opacity:.7;text-decoration:line-through}
+  .cc-task-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+  .cc-task-title{font-weight:800;color:var(--a-ink);font-size:12.5px}
+  .cc-task-sub{font-size:10.5px;color:var(--a-muted);margin-top:3px}
+  .cc-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+  .cc-badge-status{background:rgba(244,37,123,.1);color:#c0264d}
+  .cc-badge-type{background:rgba(221,39,119,.12);color:#be185d}
+  .cc-badge-priority{background:rgba(234,179,8,.15);color:#b45309}
+  .cc-actions-menu{position:absolute;top:6px;right:6px;opacity:0;display:flex;gap:4px;transition:opacity .15s}
+  .cc-task:hover .cc-actions-menu{opacity:1}
+  .cc-icon-btn{background:none;border:none;padding:4px;cursor:pointer;border-radius:6px;color:var(--a-muted);font-size:12px}
+  .cc-icon-btn:hover{background:var(--a-soft);color:var(--a-ink)}
+  /* KPI strip */
+  .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:4px}
+  .kpi{background:var(--a-surface);border:1px solid var(--a-line);border-radius:14px;padding:14px 16px}
+  .kpi b{font-size:20px;color:var(--a-ink);display:block}
+  .kpi small{color:var(--a-muted);font-size:11px}
+  .kpi .kpi-sub{font-size:10.5px;color:var(--a-muted);margin-top:2px;display:block}
+  .kpi.k-done{border-top:3px solid var(--a-green)}
+  .kpi.k-rem{border-top:3px solid var(--a-amber)}
+  .kpi.k-review{border-top:3px solid var(--a-orange)}
+  .kpi.k-pub{border-top:3px solid var(--a-brand)}
+  /* Reports */
+  .cc-reports{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .cc-card{background:var(--a-surface);border:1px solid var(--a-line);border-radius:14px;padding:16px}
+  .cc-card h3{margin:0 0 12px;font-size:14px;color:var(--a-navy);display:flex;align-items:center;gap:8px}
+  .cc-list{display:grid;gap:8px}
+  .cc-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--a-line);font-size:12.5px}
+  .cc-row:last-child{border-bottom:0}
+  .cc-row .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .cc-row b{color:var(--a-ink)}
+  .cc-row small{color:var(--a-muted)}
+  .cc-prog{height:8px;border-radius:4px;background:var(--a-soft);overflow:hidden;margin-top:6px}
+  .cc-prog-fill{height:100%;background:var(--a-brand);width:{donePct}%}
+  .empty{padding:30px;text-align:center;color:var(--a-muted);font-size:12.5px;border:1px dashed var(--a-line);border-radius:12px}
+  .modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center}
+  .modal.open{display:flex}
+  .modal-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(2px)}
+  .modal-box{position:relative;background:#fff;border-radius:14px;padding:22px;width:min(700px,92vw);max-height:90vh;overflow:auto;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .modal-head h3{margin:0;font-size:16px;color:var(--a-navy)}
+  .close-btn{background:none;border:none;font-size:22px;line-height:1;color:var(--a-muted);cursor:pointer;padding:0 4px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .form-field{display:flex;flex-direction:column;gap:5px}
+  .form-field.full{grid-column:1/-1}
+  .form-field label{font-size:11.5px;font-weight:700;color:var(--a-ink)}
+  .form-field input,.form-field select,.form-field textarea{border:1px solid var(--a-line);background:#fff;color:var(--a-ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px}
+  .form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:none;border-color:var(--a-brand);box-shadow:0 0 0 3px var(--a-brand-soft)}
+  .checklist{display:grid;gap:6px;margin-top:8px}
+  .check-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--a-line);border-radius:8px;background:#fafafa}
+  .check-item input{width:16px;height:16px;flex:none}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+  .btn-gold{background:var(--a-gold);color:#fff}
+  .btn-gold:hover{filter:brightness(.95)}
+  .btn-ghost{background:#fff;border:1px solid var(--a-line);color:var(--a-ink)}
+  .btn-ghost:hover{border-color:var(--a-brand);color:var(--a-brand-strong)}
+  .btn-danger{background:var(--a-red);color:#fff}
+  .btn-sm{padding:7px 12px;font-size:12px}
+  .btn-block{width:100%}
+  .toast{position:fixed;top:16px;right:16px;z-index:60;background:#fff;border:1px solid var(--a-line);border-radius:10px;padding:10px 14px;box-shadow:0 10px 25px rgba(0,0,0,.15);display:none}
+  .toast.show{display:block}
+  .toast b{color:var(--a-green)}
+  @media(max-width:900px){.cc-grid{grid-template-columns:repeat(4,1fr)}.cc-wrap{padding:14px}.kpi-strip{grid-template-columns:1fr 1fr}.cc-reports{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}}
+</style>
+
+<div class="cc-wrap">
+  <header class="cc-head">
+    <div>
+      <h2>برنامه اجرایی محتوا 🗓</h2>
+      <p>تقویم ماهانه/هفتگی/روزانه، وظایف هر روز، برنامه مقالات سایت و ریلز/پست اینستاگرام — فقط برای مدیر.</p>
+    </div>
+    <div class="cc-actions">
+      <button class="btn btn-gold btn-block" id="btn-add">＋ افزودن آیتم</button>
+      <a class="btn btn-ghost btn-sm" href="/admin">بازگشت به داشبورد</a>
+    </div>
+  </header>
+
+  <!-- KPI -->
+  <section class="kpi-strip">
+    <div class="kpi k-done"><small>انجام‌شده (منتشرشده)</small><b>{fa(counts.published)}</b><span class="kpi-sub">از {fa(counts.total)} آیتم</span></div>
+    <div class="kpi k-rem"><small>باقی‌مانده</small><b>{fa(remaining)}</b><span class="kpi-sub">بدون انجام</span></div>
+    <div class="kpi k-review"><small>نیازمند بازبینی مدیر</small><b>{fa(counts.needs_admin_review)}</b><span class="kpi-sub">در انتظار تأیید</span></div>
+    <div class="kpi k-pub"><small>آماده انتشار</small><b>{fa(counts.ready_to_publish)}</b><span class="kpi-sub">تأیید‌شده و آماده</span></div>
+  </section>
+
+  <!-- View controls -->
+  <section>
+    <div class="cc-head" style="border-bottom:1px solid var(--a-line);padding-bottom:10px">
+      <div>
+        <div class="cc-view-toggle" id="viewToggle">
+          <button class="active" data-view="month">ماهانه</button>
+          <button data-view="week">هفتگی</button>
+          <button data-view="day">روزانه</button>
+        </div>
+        <div class="cc-nav" style="margin-top:10px">
+          <button class="btn btn-ghost btn-sm" id="btnPrev">‹ قبلی</button>
+          <span class="cc-date" id="viewLabel">—</span>
+          <button class="btn btn-ghost btn-sm" id="btnNext">بعدی ›</button>
+          <button class="btn btn-ghost btn-sm" id="btnToday">امروز</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Monthly grid -->
+    <div id="viewMonth" class="cc-grid">
+      {Array.from({length: 42}, (_, i) => (
+        <div class="cc-day-empty">روز خالی</div>
+      ))}
+    </div>
+
+    <!-- Week list -->
+    <div id="viewWeek" style="display:none">
+      <div class="cc-list">
+        {items.map(it => (
+          <div class="cc-row">
+            <span class="dot" style={`background:${typeColor(it.content_type)}`}></span>
+            <div style="flex:1">
+              <b>{String(it.title)}</b><br/>
+              <span class="cc-badge cc-badge-status" style="background:rgba(0,0,0,.08);color:#5b6b7c">{statusLabel(it.status)}</span>
+              <span class="cc-badge cc-badge-type" style="background:rgba(0,0,0,.08);color:#5b6b7c">{typeLabel(it.content_type)}</span>
+              <span class="cc-badge cc-badge-priority" style="background:rgba(0,0,0,.08);color:#5b6b7c">{priorityLabel(it.priority)}</span>
+              <div class="cc-task-sub">{faDate(it.execute_date)} · {String(it.subject||'').slice(0,80)}</div>
+            </div>
+            <button class="btn btn-ghost btn-sm cc-icon-btn" data-edit={String(it.id)} title="ویرایش">✎</button>
+          </div>
+        ))}
+        {!items.length && <div class="empty">هیچ آیتم تقویمی ثبت نشده است.</div>}
+      </div>
+    </div>
+
+    <!-- Day detail -->
+    <div id="viewDay" style="display:none">
+      <div class="cc-list" id="dayList"></div>
+      <p id="dayEmpty" class="empty" style="margin-top:20px">هیچ وظیفه‌ای در این روز ثبت نشده است.</p>
+    </div>
+  </section>
+
+  <!-- Reports -->
+  <section class="cc-reports">
+    <div class="cc-card">
+      <h3>📊 وضعیت کارها</h3>
+      <div class="cc-list">
+        <div class="cc-row"><span class="dot" style="background:{statusColor('published')}"></span><div style="flex:1"><b>منتشرشده</b><div class="cc-task-sub">{counts.published} آیتم</div></div><b>{fa(counts.published)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('planned')}"></span><div style="flex:1"><b>برنامه‌ریزی‌شده</b><div class="cc-task-sub">{counts.planned} آیتم</div></div><b>{fa(counts.planned)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('in_production')}"></span><div style="flex:1"><b>در حال تولید</b><div class="cc-task-sub">{counts.in_production} آیتم</div></div><b>{fa(counts.in_production)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('draft')}"></span><div style="flex:1"><b>پیش‌نویس</b><div class="cc-task-sub">{counts.draft} آیتم</div></div><b>{fa(counts.draft)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('needs_admin_review')}"></span><div style="flex:1"><b>نیازمند بازبینی مدیر</b><div class="cc-task-sub">{counts.needs_admin_review} آیتم</div></div><b>{fa(counts.needs_admin_review)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('approved')}"></span><div style="flex:1"><b>تأییدشده</b><div class="cc-task-sub">{counts.approved} آیتم</div></div><b>{fa(counts.approved)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('ready_to_publish')}"></span><div style="flex:1"><b>آماده انتشار</b><div class="cc-task-sub">{counts.ready_to_publish} آیتم</div></div><b>{fa(counts.ready_to_publish)}</b></div>
+        <div class="cc-row"><span class="dot" style="background:{statusColor('paused')}"></span><div style="flex:1"><b>متوقف</b><div class="cc-task-sub">{counts.paused} آیتم</div></div><b>{fa(counts.paused)}</b></div>
+      </div>
+      <div class="cc-prog"><div class="cc-prog-fill"></div></div>
+      <div class="cc-task-sub" style="text-align:center">پیشرفت تقریبی: {donePct}%</div>
+    </div>
+    <div class="cc-card">
+      <h3>📅 آینده‌ای‌ترین وظایف</h3>
+      <div class="cc-list">
+        {items.filter(i => i.status !== 'published' && i.status !== 'paused').slice(0, 8).map(it => (
+          <div class="cc-row">
+            <span class="dot" style="background:{typeColor(it.content_type)}"></span>
+            <div style="flex:1"><b>{String(it.title)}</b><div class="cc-task-sub">{typeLabel(it.content_type)} · {priorityLabel(it.priority)} · {faDate(it.execute_date)}</div></div>
+            <span class="cc-badge cc-badge-status" style="background:rgba(0,0,0,.08);color:#5b6b7c">{statusLabel(it.status)}</span>
+          </div>
+        ))}
+        {!items.filter(i => i.status !== 'published' && i.status !== 'paused').length && <div class="empty" style="padding:10px">هیچ وظیفه‌ای باقی نمانده است.</div>}
+      </div>
+    </div>
+  </section>
+
+  <!-- Add / Edit modal -->
+  <div class="modal" id="modal">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-box">
+      <div class="modal-head"><h3 id="modalTitle">افزودن آیتم تقویم</h3><button class="close-btn" id="modalClose">×</button></div>
+      <form id="ccForm">
+        <input type="hidden" id="itemId" />
+        <div class="form-grid">
+          <div class="form-field"><label>عنوان محتوا</label><input id="fTitle" required /></div>
+          <div class="form-field"><label>موضوع</label><input id="fSubject" /></div>
+          <div class="form-field full"><label>نوع محتوا</label><select id="fType">
+            <option value="article">مقاله سایت</option>
+            <option value="reel">ریلز اینستاگرام</option>
+            <option value="post">پست اینستاگرام</option>
+            <option value="story">استوری اینستاگرام</option>
+          </select></div>
+          <div class="form-field"><label>تاریخ اجرا (YYYY-MM-DD)</label><input id="fDate" type="date" required /></div>
+          <div class="form-field"><label>اولویت</label><select id="fPriority">
+            <option value="low">پایین</option><option value="medium" selected>متوسط</option><option value="high">بالا</option><option value="urgent">فوری</option>
+          </select></div>
+          <div class="form-field"><label>وضعیت انجام کار</label><select id="fStatus">
+            <option value="planned">برنامه‌ریزی‌شده</option>
+            <option value="in_production">در حال تولید</option>
+            <option value="draft">پیش‌نویس</option>
+            <option value="needs_admin_review">نیازمند بازبینی مدیر</option>
+            <option value="approved">تأییدشده</option>
+            <option value="ready_to_publish">آماده انتشار</option>
+            <option value="published">منتشرشده</option>
+            <option value="paused">متوقف</option>
+          </select></div>
+          <div class="form-field full"><label>یادداشت</label><textarea id="fNotes" rows="3" placeholder="یادداشت‌های executors…"></textarea></div>
+          <div class="form-field full"><label>چک‌لیست (هر خط یک مورد)</label><textarea id="fChecklist" rows="3" placeholder="مرحله اول\nمرحله دوم\n…"></textarea><small style="color:var(--a-muted)">هر خط یک مورد چک‌لیست است.</small></div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end">
+          <button type="button" class="btn btn-ghost" id="btnCancel">لغو</button>
+          <button type="submit" class="btn btn-gold" id="btnSave">ذخیره</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"><b id="toastMsg"></b></div>
+</div>
+
+<script>
+(() => {
+  const toggle = document.getElementById('viewToggle')!;
+  const viewMonth = document.getElementById('viewMonth')!;
+  const viewWeek = document.getElementById('viewWeek')!;
+  const viewDay = document.getElementById('viewDay')!;
+  const btnPrev = document.getElementById('btnPrev')!;
+  const btnNext = document.getElementById('btnNext')!;
+  const btnToday = document.getElementById('btnToday')!;
+  const viewLabel = document.getElementById('viewLabel')!;
+  const dayList = document.getElementById('dayList')!;
+  const dayEmpty = document.getElementById('dayEmpty')!;
+
+  let mode = 'month';
+  let ref = new Date(); // reference date (first day of shown month)
+
+  let items: Array<Record<string, unknown>> = [];
+  const byDate = new Map<string, Array<Record<string, unknown>>>();
+  async function load(){
+    try{
+      const res = await fetch('/api/admin/content-calendar', { credentials: 'same-origin' });
+      const j = await res.json();
+      items = j && j.data ? j.data : (Array.isArray(j) ? j : []);
+    }catch(e){ console.warn('[cc] load failed', e); items = []; }
+    rebuildByDate(); render();
+  }
+  function rebuildByDate(){
+    byDate.clear();
+    for (const it of items) {
+      const d = String(it.execute_date || '').slice(0,10);
+      let arr = byDate.get(d);
+      if (!arr) { arr = []; byDate.set(d, arr); }
+      arr.push(it);
+    }
+  }
+  load();
+
+  const faDigits = (n: number | string) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  const monthNamesFa = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  const weekdaysFa = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+
+  const STATUS_LABEL: Record<string,string> = { planned:'برنامه‌ریزی‌شده', in_production:'در حال تولید', draft:'پیش‌نویس', needs_admin_review:'نیازمند بازبینی مدیر', approved:'تأییدشده', ready_to_publish:'آماده انتشار', published:'منتشرشده', paused:'متوقف' };
+  const TYPE_LABEL: Record<string,string> = { article:'مقاله سایت', reel:'ریلز اینستاگرام', post:'پست اینستاگرام', story:'استوری اینستاگرام' };
+  const PRIORITY_LABEL: Record<string,string> = { low:'پایین', medium:'متوسط', high:'بالا', urgent:'فوری' };
+  const TYPE_COLOR: Record<string,string> = { article:'#1d4ed8', reel:'#db2777', post:'#7c3aed', story:'#f59e0b' };
+  const statusLabel = (s: unknown) => STATUS_LABEL[String(s)] || String(s);
+  const typeLabel = (t: unknown) => TYPE_LABEL[String(t)] || String(t);
+  const priorityLabel = (p: unknown) => PRIORITY_LABEL[String(p)] || String(p);
+  const typeColor = (t: unknown) => TYPE_COLOR[String(t)] || '#64748b';
+
+  function toFaDate(iso: string) {
+    if (!iso) return '—';
+    const d = new Date(iso + 'T00:00:00');
+    // approximate jalali via Intl
+    try {
+      const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {year:'numeric',month:'long',day:'numeric'}).formatToParts(d);
+      const obj = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${obj.day} ${obj.month} ${obj.year}`;
+    } catch { return iso; }
+  }
+
+  function setView(m: 'month'|'week'|'day'){ mode = m; viewMonth.style.display = m==='month'?'grid':'none'; viewWeek.style.display = m==='week'?'block':'none'; viewDay.style.display = m==='day'?'block':'none'; render(); }
+
+  toggle.addEventListener('click', (e)=>{
+    const b = (e.target as HTMLElement | null)?.closest('button');
+    if(!b) return;
+    toggle.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    setView(b.dataset.view as 'month'|'week'|'day');
+  });
+
+  function render(){
+    if(mode==='month') renderMonth();
+    else if(mode==='week') renderWeek();
+    else renderDay();
+  }
+
+  function renderMonth(){
+    const year = ref.getFullYear(), month = ref.getMonth();
+    const first = new Date(year, month, 1);
+    const last = new Date(year, month + 1, 0);
+    const start = new Date(first);
+    // shift so grid starts on Saturday (persian week start)
+    const jsDay = first.getUTCDay(); // 0=Sun..6=Sat
+    const offset = (jsDay + 1) % 7; // days to shift back to Saturday
+    start.setDate(start.getDate() - offset);
+    viewLabel.textContent = `${monthNamesFa[month]} ${faDigits(year)}`;
+    viewMonth.innerHTML = '';
+    let cur = new Date(start);
+    for(let i=0;i<42;i++){
+      const iso = cur.toISOString().slice(0,10);
+      const isCurrentMonth = cur.getMonth()===month && cur.getFullYear()===year;
+      const isToday = iso === new Date().toISOString().slice(0,10);
+      const dayDiv = document.createElement('div');
+      dayDiv.className = 'cc-day ' + (isToday?'today':'') + (isCurrentMonth?'':'opacity-50');
+      const dayItems = byDate.get(iso) || [];
+      const dayNum = new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric'}).format(cur);
+      const wk = weekdaysFa[(cur.getUTCDay()+1)%7];
+      dayDiv.innerHTML = `<div class="cc-day-head"><span class="cc-day-date">${faDigits(dayNum)}</span><span class="cc-day-weekday">${wk}</span></div>${dayItems.map(it=>`<div class="cc-task" data-id="${it.id}"><div class="cc-actions-menu"><button class="cc-icon-btn" data-edit="${it.id}" title="ویرایش">✎</button><button class="cc-icon-btn" data-id="${it.id}" data-status="${it.status==='published'?'draft':'published'}" title="تغییر وضعیت">●</button></div><div class="cc-task-head"><span class="cc-task-title">${escapeHtml(String(it.title))}</span><span class="cc-badge cc-badge-status" style="background:${statusColor(it.status)};color:#fff">${statusShort(it.status)}</span></div><div class="cc-task-sub">${typeLabel(it.content_type)} · ${priorityLabel(it.priority)}</div></div>`).join('')}`;
+      viewMonth.appendChild(dayDiv);
+      cur.setDate(cur.getDate()+1);
+    }
+  }
+
+  function renderWeek(){
+    // show week containing ref
+    const jsDay = ref.getUTCDay();
+    const offset = (jsDay + 1) % 7;
+    const sat = new Date(ref); sat.setDate(ref.getDate() - offset);
+    viewLabel.textContent = `هفته‌ای شامل ${toFaDate(sat.toISOString().slice(0,10))}`;
+    viewWeek.innerHTML = '';
+    let cur = new Date(sat);
+    const frag = document.createDocumentFragment();
+    for(let i=0;i<7;i++){
+      const iso = cur.toISOString().slice(0,10);
+      const dayItems = byDate.get(iso) || [];
+      const row = document.createElement('div');
+      row.className = 'cc-row';
+      row.innerHTML = `<span class="dot" style="background:#64748b"></span><div style="flex:1"><b>${weekdaysFa[(cur.getUTCDay()+1)%7]} ${toFaDate(iso)}</b>${dayItems.length?`<div class="cc-task-sub">${dayItems.length} وظیفه</div>`:''}</div>`;
+      dayItems.forEach(it=>{
+        const t = document.createElement('div');
+        t.className='cc-task';
+        t.innerHTML=`<div class="cc-task-head"><span class="cc-task-title">${escapeHtml(String(it.title))}</span><span class="cc-badge cc-badge-status" style="background:${statusColor(it.status)};color:#fff">${statusShort(it.status)}</span></div><div class="cc-task-sub">${typeLabel(it.content_type)} · ${priorityLabel(it.priority)}</div>`;
+        row.appendChild(t);
+      });
+      frag.appendChild(row);
+      cur.setDate(cur.getDate()+1);
+    }
+    viewWeek.appendChild(frag);
+    if(!viewWeek.querySelector('.cc-task')){ viewWeek.innerHTML=''; const empty=document.createElement('div');empty.className='empty';empty.textContent='هیچ وظیفه‌ای در این هفته ثبت نشده است.';viewWeek.appendChild(empty); }
+  }
+
+  function renderDay(){
+    const iso = ref.toISOString().slice(0,10);
+    const dayItems = byDate.get(iso) || [];
+    viewLabel.textContent = toFaDate(iso) + ' — ' + weekdaysFa[(ref.getUTCDay()+1)%7];
+    dayList.innerHTML='';
+    dayEmpty.style.display = dayItems.length?'none':'block';
+    dayItems.forEach(it=>{
+      const row=document.createElement('div');row.className='cc-row';
+      row.innerHTML=`<span class="dot" style="background:${typeColor(it.content_type)}"></span><div style="flex:1"><b>${escapeHtml(String(it.title))}</b><div class="cc-task-sub">${typeLabel(it.content_type)} · ${priorityLabel(it.priority)} · ${statusLabel(it.status)}</div><div class="cc-task-sub">${String(it.subject||'').slice(0,120)}</div></div><span class="cc-badge cc-badge-status" style="background:${statusColor(it.status)};color:#fff">${statusShort(it.status)}</span>`;
+      dayList.appendChild(row);
+    });
+  }
+
+  function statusShort(s: unknown){
+    const m: Record<string,string>={planned:'برنامه',in_production:'تولید',draft:'پیش‌نویس',needs_admin_review:'بازبینی',approved:'تأیید',ready_to_publish:'آماده',published:'منتشر',paused:'متوقف'};
+    return m[String(s)]||String(s);
+  }
+  function statusColor(s: unknown){const m: Record<string,string>={planned:'#64748b',in_production:'#2563eb',draft:'#a16207',needs_admin_review:'#d97706',approved:'#16a34a',ready_to_publish:'#0891b2',published:'#15803d',paused:'#ef4444'};return m[String(s)]||'#64748b';}
+  const htmlEsc: Record<string,string> = { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" };
+  function escapeHtml(t: string){return String(t).replace(/[&<>"']/g, c => htmlEsc[c] || c);}
+
+  btnPrev.addEventListener('click',()=>{
+    if(mode==='month'){ref.setMonth(ref.getMonth()-1);} else {ref.setDate(ref.getDate()-(mode==='week'?7:1));}
+    render();
+  });
+  btnNext.addEventListener('click',()=>{
+    if(mode==='month'){ref.setMonth(ref.getMonth()+1);} else {ref.setDate(ref.getDate()+(mode==='week'?7:1));}
+    render();
+  });
+  btnToday.addEventListener('click',()=>{ref=new Date();render();});
+
+  /* ---- Modal (add/edit) ---- */
+  const modal=document.getElementById('modal')!; const modalBackdrop=document.getElementById('modalBackdrop')!;
+  const modalClose=document.getElementById('modalClose')!; const btnCancel=document.getElementById('btnCancel')!;
+  const modalTitle=document.getElementById('modalTitle')!; const form=document.getElementById('ccForm')! as HTMLFormElement;
+  const fId=document.getElementById('itemId')! as HTMLInputElement; const fTitle=document.getElementById('fTitle')! as HTMLInputElement;
+  const fSubject=document.getElementById('fSubject')! as HTMLInputElement; const fType=document.getElementById('fType')! as HTMLSelectElement;
+  const fDate=document.getElementById('fDate')! as HTMLInputElement; const fPriority=document.getElementById('fPriority')! as HTMLSelectElement;
+  const fStatus=document.getElementById('fStatus')! as HTMLSelectElement; const fNotes=document.getElementById('fNotes')! as HTMLTextAreaElement;
+  const fChecklist=document.getElementById('fChecklist')! as HTMLTextAreaElement; const btnAdd=document.getElementById('btn-add')!;
+  const btnSave=document.getElementById('btnSave')! as HTMLButtonElement;
+  const toast=document.getElementById('toast')!; const toastMsg=document.getElementById('toastMsg')!;
+
+  function showToast(msg: string){toastMsg.textContent=msg;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2500);}
+  function openModal(isEdit: boolean, it: Record<string, unknown> | null){
+    modalTitle.textContent = isEdit?'ویرایش آیتم تقویم':'افزودن آیتم تقویم';
+    fId.value = it?String(it.id):'';
+    fTitle.value = it?String(it.title||''):'';
+    fSubject.value = it?String(it.subject||''):'';
+    fType.value = it?String(it.content_type||'article'):'article';
+    fDate.value = it?String(it.execute_date||'').slice(0,10):'';
+    fPriority.value = it?String(it.priority||'medium'):'medium';
+    fStatus.value = it?String(it.status||'planned'):'planned';
+    fNotes.value = it?String(it.notes||''):'';
+    fChecklist.value = it&&it.checklist?Array.isArray(it.checklist)?it.checklist.map((c: unknown)=>String((c as {text?:string})?.text??c)).join('\n'):'':'';
+    modal.classList.add('open');
+  }
+  function closeModal(){modal.classList.remove('open');}
+  btnAdd.addEventListener('click',()=>openModal(false,null));
+  modalClose.addEventListener('click',closeModal);
+  modalBackdrop.addEventListener('click',closeModal);
+  btnCancel.addEventListener('click',closeModal);
+
+  form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    btnSave.disabled=true; btnSave.textContent='در حال ذخیره…';
+    const id=fId.value.trim();
+    const body={title:fTitle.value.trim(),subject:fSubject.value.trim(),content_type:fType.value,execute_date:fDate.value,priority:fPriority.value,status:fStatus.value,notes:fNotes.value,checklist:fChecklist.value.split('\n').filter(Boolean).map((t,i)=>({id:'c'+i,text:t.trim(),done:false}))};
+    try{
+      const res = id?await fetch(`/api/admin/content-calendar/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):await fetch('/api/admin/content-calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const j=await res.json();
+      if(!res.ok||!j.ok) throw new Error(j.message||'ذخیره ناموفق بود');
+      showToast(id?'آیتم ویرایش شد.':'آیتم افزوده شد.');
+      closeModal(); location.reload();
+    }catch(err){const msg=err instanceof Error?err.message:String(err);alert(msg);btnSave.disabled=false;btnSave.textContent='ذخیره';}
+  });
+
+  /* delegate edit / status toggle clicks */
+  document.addEventListener('click', async (e)=>{
+    const target = e.target as HTMLElement | null;
+    const editBtn = (target?.closest('[data-edit]') as HTMLElement | null);
+    const statusBtn = (target?.closest('[data-status]') as HTMLElement | null);
+    if(editBtn){
+      const id=editBtn.dataset.edit;
+      const it=items.find(x=>String(x.id)===id);
+      if(it) openModal(true, it);
+    }
+    if(statusBtn){
+      const id=statusBtn.dataset.id;
+      const curStatus=statusBtn.dataset.status;
+      const next=curStatus==='published'?'draft':'published';
+      if(!id||!confirm('وضعیت را تغییر دهید؟'))return;
+      try{
+        const res=await fetch(`/api/admin/content-calendar/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:next})});
+        const j=await res.json();
+        if(!res.ok||!j.ok)throw new Error(j.message||'تغییر وضعیت ناموفق بود');
+        showToast('وضعیت تغییر کرد.');location.reload();
+      }catch(err){const msg=err instanceof Error?err.message:String(err);alert(msg);}
+    }
+  });
+
+  render();
+})();
+</script>
+</AdminLayout>
