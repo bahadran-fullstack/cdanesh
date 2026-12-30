@@ -41,13 +41,14 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   <div style="display:flex;gap:10px;align-items:center;margin-top:18px"><button type="button" class="btn btn-gold" id="mk-save">ذخیره تنظیمات بازاریابی</button><span id="mk-status" role="status" aria-live="polite"></span></div>
   <script>
     document.addEventListener('DOMContentLoaded', async () => {
-      const $ = (id) => document.getElementById(id);
+      type UTMLink = { id: string; url: string; source: string; medium: string; campaign: string; content: string; term: string; createdAt: string };
+      const $ = (id: string) => document.getElementById(id)! as HTMLInputElement & HTMLFormElement & HTMLOutputElement & HTMLDivElement;
       const { api, toast } = window.CDA;
-      let settings = {};
-      let links = [];
+      let settings: Record<string, any> = {};
+      let links: UTMLink[] = [];
       let latestUrl = '';
-      const safeUrl = (value) => { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u : null; } catch { return null; } };
-      const fa = (n) => new Intl.NumberFormat('fa-IR').format(n);
+      const safeUrl = (value: string): URL | null => { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u : null; } catch { return null; } };
+      const fa = (n: number): string => new Intl.NumberFormat('fa-IR').format(n);
       const render = () => {
         $('utm-count').textContent = fa(links.length) + ' لینک';
         const list = $('utm-list');
@@ -73,7 +74,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
       $('mk-enable-clarity').checked = !!marketing.enableClarity;
       links = Array.isArray(marketing.utmLinks) ? marketing.utmLinks : [];
       render();
-      $('utm-form').addEventListener('submit', (event) => {
+      $('utm-form').addEventListener('submit', (event: SubmitEvent) => {
         event.preventDefault();
         const dest = safeUrl($('utm-url').value.trim());
         if (!dest) { toast('فقط آدرس معتبر http یا https مجاز است', 'err'); return; }
