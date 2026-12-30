@@ -40,6 +40,13 @@ export interface SiteSettings {
     colContact: { label: string; href: string }[];
     copyright: string;
   };
+  marketing: {
+    ga4MeasurementId: string;
+    clarityProjectId: string;
+    enableGA4: boolean;
+    enableClarity: boolean;
+    utmLinks: Array<{ id: string; url: string; source: string; medium: string; campaign: string; content: string; term: string; createdAt: string }>;
+  };
   homepage: {
     introTitle: string;
     introText: string;
@@ -146,6 +153,13 @@ export const SETTINGS_SEED: SiteSettings = {
       { label: '۰۹۱۶ ۵۸۰ ۶۲۰۷', href: 'tel:+989165806207' },
     ],
     copyright: '© ۱۴۰۵ کافه دانش — تمامی حقوق محفوظ است.',
+  },
+  marketing: {
+    ga4MeasurementId: '',
+    clarityProjectId: '',
+    enableGA4: false,
+    enableClarity: false,
+    utmLinks: [],
   },
   homepage: {
     introTitle: 'طراحی و توسعه وب‌سایت‌های شرکتی، فروشگاهی و اختصاصی؛ زیرساخت حرفه‌ای رشد کسب‌وکار شما',
