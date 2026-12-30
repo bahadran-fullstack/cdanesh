@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const meta = {
+  title: 'ورود و ثبت‌نام با گوگل | کافه دانش',
+  description: 'با حساب گوگل خود به کافه دانش وارد شوید یا در چند ثانیه حساب کاربری بسازید.',
+  path: '/login',
+  noindex: true,
+};
+---
+<BaseLayout meta={meta} current="/login">
+  <section class="section" style="min-height:62vh;display:grid;place-items:center;padding-block:70px">
+    <div class="container" style="max-width:480px">
+      <div class="card" style="padding:clamp(26px,5vw,42px);text-align:center;border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 55px rgba(20,35,60,.08)">
+        <div style="width:58px;height:58px;margin:0 auto 18px;border-radius:18px;background:#fff0f4;display:grid;place-items:center;color:#d94672;font-size:26px;font-weight:800">ک</div>
+        <h1 style="font-size:1.55rem;margin:0 0 10px">ورود به حساب کاربری</h1>
+        <p style="color:var(--mut);line-height:1.9;margin:0 0 25px">برای ورود یا ساخت حساب کاربری کافه دانش، از حساب گوگل خود استفاده کنید. اگر اولین بار است، حساب شما به‌صورت خودکار ساخته می‌شود.</p>
+        <a href="/api/member/auth/google/start" class="btn" style="width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#263247;border:1px solid #d9dee8;border-radius:12px;font-weight:700">
+          <svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.02 13.22l7.98 6.19C12.1 13.72 17.56 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.73 6C44.43 37.14 46.98 31.4 46.98 24.55Z"/><path fill="#FBBC05" d="M10 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.44-4.88 2.3-8.18 2.3-6.44 0-11.9-4.22-13.99-10.09l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
+          ادامه با گوگل
+        </a>
+        <p id="login-error" role="alert" style="display:none;color:#b42318;background:#fff1f0;border-radius:10px;padding:10px;margin:16px 0 0;font-size:.88rem"></p>
+        <p style="font-size:.78rem;color:var(--mut);margin:20px 0 0;line-height:1.8">با ادامه، شرایط استفاده و سیاست حریم خصوصی کافه دانش را می‌پذیرید.</p>
+      </div>
+    </div>
+  </section>
+  <script>
+    const messages: Record<string, string> = {
+      google_not_configured: 'ورود گوگل هنوز در تنظیمات سرور فعال نشده است.',
+      google_cancelled: 'فرایند ورود با گوگل لغو شد.',
+      invalid_oauth_state: 'درخواست ورود معتبر نیست؛ دوباره تلاش کنید.',
+      google_auth_failed: 'ورود با گوگل انجام نشد؛ لطفاً دوباره تلاش کنید.',
+      google_token_exchange_failed: 'ارتباط با سرویس گوگل ناموفق بود.',
+    };
+    const error = new URLSearchParams(location.search).get('error');
+    if (error) {
+      const node = document.getElementById('login-error');
+      if (node) { node.textContent = messages[error] || 'ورود ناموفق بود؛ دوباره تلاش کنید.'; node.style.display = 'block'; }
+    }
+    fetch('/api/member/me', { cache: 'no-store' }).then(r => r.json()).then(data => {
+      if (data.logged) location.replace('/account');
+    }).catch(() => {});
+  </script>
+</BaseLayout>
