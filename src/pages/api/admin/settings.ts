@@ -27,6 +27,7 @@ export const PUT: APIRoute = async (ctx) => {
       menu?: Record<string, unknown>;
       footer?: Record<string, unknown>;
       homepage?: Record<string, unknown>;
+      marketing?: Record<string, unknown>;
     };
     const current = (await getSiteSettings()) as unknown as Record<string, Record<string, unknown>>;
 
@@ -39,12 +40,23 @@ export const PUT: APIRoute = async (ctx) => {
       ...(body.menu ? { menu: { ...current.menu, ...body.menu } } : {}),
       ...(body.footer ? { footer: { ...current.footer, ...body.footer } } : {}),
       ...(body.homepage ? { homepage: { ...current.homepage, ...body.homepage } } : {}),
+      ...(body.marketing ? { marketing: { ...current.marketing, ...body.marketing } } : {}),
     };
 
     /* اعتبارسنجی‌های کلیدی */
     const email = String(merged.contact?.email ?? '');
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       return fail('ایمیل واردشده معتبر نیست', 'VALIDATION');
+    }
+
+    if (body.marketing) {
+      const marketing = merged.marketing || {};
+      const ga4 = String(marketing.ga4MeasurementId || '').trim();
+      const clarity = String(marketing.clarityProjectId || '').trim();
+      if (ga4 && !/^G-[A-Z0-9]+$/.test(ga4)) return fail('شناسه GA4 باید با G- شروع شود', 'VALIDATION');
+      if (clarity && !/^[a-z0-9]{6,32}$/i.test(clarity)) return fail('شناسه Clarity معتبر نیست', 'VALIDATION');
+      if (!Array.isArray(marketing.utmLinks)) return fail('فهرست لینک‌های UTM معتبر نیست', 'VALIDATION');
+      if (marketing.utmLinks.length > 200) return fail('حداکثر ۲۰۰ لینک UTM قابل نگهداری است', 'VALIDATION');
     }
 
     await saveSiteSettings(merged as unknown as Parameters<typeof saveSiteSettings>[0]);
