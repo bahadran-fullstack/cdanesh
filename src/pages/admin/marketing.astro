@@ -1,0 +1,98 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+<AdminLayout title="بازاریابی و تحلیل" crumb="ارتباط و ابزارها › بازاریابی و تحلیل">
+  <div class="info-strip"><span>ℹ️</span><span>این بخش فعلاً تنظیمات اتصال ابزارها و ساخت لینک‌های UTM را مدیریت می‌کند. تا وقتی شناسه معتبر وارد و ابزار فعال نشود، هیچ سرویس تحلیلی خارجی بارگذاری نمی‌شود.</span></div>
+  <section class="panel" style="margin-bottom:18px">
+    <div class="panel-head"><h2>اتصال ابزارهای تحلیلی</h2></div>
+    <div class="panel-body">
+      <div class="form-grid">
+        <div class="form-field"><label for="mk-ga4">شناسه اندازه‌گیری Google Analytics 4</label><input id="mk-ga4" dir="ltr" placeholder="G-XXXXXXXXXX" autocomplete="off"></div>
+        <div class="form-field"><label for="mk-clarity">شناسه پروژه Microsoft Clarity</label><input id="mk-clarity" dir="ltr" placeholder="شناسه پروژه" autocomplete="off"></div>
+      </div>
+      <p class="hint">شناسه‌ها در دیتابیس تنظیمات ذخیره می‌شوند؛ کلید محرمانه یا API Key وارد نکنید. فعال‌سازی واقعی اسکریپت‌ها نیازمند مرحله بعدی اتصال و رضایت حریم خصوصی است.</p>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin:14px 0">
+        <label><input type="checkbox" id="mk-enable-ga4"> فعال‌سازی GA4</label>
+        <label><input type="checkbox" id="mk-enable-clarity"> فعال‌سازی Clarity</label>
+      </div>
+    </div>
+  </section>
+  <section class="panel" style="margin-bottom:18px">
+    <div class="panel-head"><h2>تولید لینک تبلیغاتی UTM</h2></div>
+    <div class="panel-body">
+      <form id="utm-form" style="display:grid;gap:12px">
+        <div class="form-field"><label for="utm-url">آدرس مقصد</label><input id="utm-url" type="url" required dir="ltr" placeholder="https://cdanesh.ir/services/web-design"></div>
+        <div class="form-grid">
+          <div class="form-field"><label for="utm-source">منبع (utm_source)</label><input id="utm-source" required placeholder="instagram / telegram / yektanet"></div>
+          <div class="form-field"><label for="utm-medium">رسانه (utm_medium)</label><input id="utm-medium" required placeholder="social / cpc / email"></div>
+          <div class="form-field"><label for="utm-campaign">نام کمپین (utm_campaign)</label><input id="utm-campaign" required placeholder="winter-1405"></div>
+          <div class="form-field"><label for="utm-content">محتوا (اختیاری)</label><input id="utm-content" placeholder="story-a / banner-1"></div>
+          <div class="form-field"><label for="utm-term">عبارت (اختیاری)</label><input id="utm-term" placeholder="website-design"></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-gold" type="submit">ساخت لینک</button><button class="btn btn-ghost" type="button" id="utm-copy" disabled>کپی لینک</button></div>
+        <output id="utm-result" dir="ltr" style="display:block;overflow-wrap:anywhere;padding:12px;border:1px solid var(--a-border);border-radius:10px;min-height:44px"></output>
+      </form>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>لینک‌های ساخته‌شده</h2><span id="utm-count" class="hint">۰ لینک</span></div>
+    <div class="panel-body"><div id="utm-list"><p class="hint">در حال بارگذاری…</p></div></div>
+  </section>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:18px"><button type="button" class="btn btn-gold" id="mk-save">ذخیره تنظیمات بازاریابی</button><span id="mk-status" role="status" aria-live="polite"></span></div>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const $ = (id) => document.getElementById(id);
+      const { api, toast } = window.CDA;
+      let settings = {};
+      let links = [];
+      let latestUrl = '';
+      const safeUrl = (value) => { try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u : null; } catch { return null; } };
+      const fa = (n) => new Intl.NumberFormat('fa-IR').format(n);
+      const render = () => {
+        $('utm-count').textContent = fa(links.length) + ' لینک';
+        const list = $('utm-list');
+        if (!links.length) { list.innerHTML = '<p class="hint">هنوز لینکی ساخته نشده است.</p>'; return; }
+        list.replaceChildren(...links.slice().reverse().map((item) => {
+          const row = document.createElement('article');
+          row.style.cssText = 'padding:12px 0;border-bottom:1px solid var(--a-border);display:grid;gap:6px';
+          const title = document.createElement('strong'); title.textContent = item.campaign + ' · ' + item.source;
+          const link = document.createElement('a'); link.href = item.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.dir = 'ltr'; link.textContent = item.url; link.style.overflowWrap = 'anywhere';
+          const meta = document.createElement('small'); meta.className = 'hint'; meta.textContent = new Date(item.createdAt).toLocaleString('fa-IR');
+          const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-ghost btn-sm'; copy.textContent = 'کپی';
+          copy.addEventListener('click', async () => { await navigator.clipboard.writeText(item.url); toast('لینک کپی شد'); });
+          row.append(title, link, meta, copy); return row;
+        }));
+      };
+      const response = await api('/api/admin/settings');
+      if (!response.ok) { toast(response.message || 'تنظیمات بارگذاری نشد', 'err'); return; }
+      settings = response.data || {};
+      const marketing = settings.marketing || {};
+      $('mk-ga4').value = marketing.ga4MeasurementId || '';
+      $('mk-clarity').value = marketing.clarityProjectId || '';
+      $('mk-enable-ga4').checked = !!marketing.enableGA4;
+      $('mk-enable-clarity').checked = !!marketing.enableClarity;
+      links = Array.isArray(marketing.utmLinks) ? marketing.utmLinks : [];
+      render();
+      $('utm-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const dest = safeUrl($('utm-url').value.trim());
+        if (!dest) { toast('فقط آدرس معتبر http یا https مجاز است', 'err'); return; }
+        const values = { source:$('utm-source').value.trim(), medium:$('utm-medium').value.trim(), campaign:$('utm-campaign').value.trim(), content:$('utm-content').value.trim(), term:$('utm-term').value.trim() };
+        if (!values.source || !values.medium || !values.campaign) { toast('منبع، رسانه و کمپین الزامی هستند', 'err'); return; }
+        for (const [key,value] of Object.entries(values)) if (value) dest.searchParams.set('utm_' + key, value);
+        latestUrl = dest.toString(); $('utm-result').textContent = latestUrl; $('utm-copy').disabled = false;
+        links.push({ id: crypto.randomUUID(), url:latestUrl, ...values, createdAt:new Date().toISOString() });
+        if (links.length > 200) links = links.slice(-200);
+        render();
+      });
+      $('utm-copy').addEventListener('click', async () => { if (!latestUrl) return; await navigator.clipboard.writeText(latestUrl); toast('لینک کپی شد'); });
+      $('mk-save').addEventListener('click', async () => {
+        const status = $('mk-status'); status.textContent = 'در حال ذخیره…';
+        const marketing = { ga4MeasurementId:$('mk-ga4').value.trim(), clarityProjectId:$('mk-clarity').value.trim(), enableGA4:$('mk-enable-ga4').checked, enableClarity:$('mk-enable-clarity').checked, utmLinks:links };
+        const saved = await api('/api/admin/settings', 'PUT', { marketing });
+        status.textContent = saved.ok ? 'تنظیمات ذخیره شد.' : (saved.message || 'ذخیره ناموفق بود');
+        if (saved.ok) { settings.marketing = marketing; toast('تنظیمات بازاریابی ذخیره شد'); } else toast(saved.message || 'ذخیره ناموفق بود','err');
+      });
+    });
+  </script>
+</AdminLayout>
