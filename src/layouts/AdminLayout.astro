@@ -27,6 +27,7 @@ const groups = [
     label: 'ارتباط و ابزارها',
     items: [
       { href: '/admin/messages', label: 'درخواست‌ها و پیام‌ها', icon: 'messages', key: 'messages' },
+      { href: '/admin/marketing', label: 'بازاریابی و تحلیل', icon: 'activity', key: 'marketing' },
       { href: '/admin/assistant', label: 'دستیار هوشمند', icon: 'assistant', key: 'assistant' },
       { href: '/admin/activity', label: 'گزارش فعالیت', icon: 'activity', key: 'activity' },
       { href: '/admin/trash', label: 'سطل زباله', icon: 'trash', key: 'trash' },
@@ -40,7 +41,7 @@ const active=path==='/admin'?'dashboard':path.startsWith('/admin/posts')||path.s
 path.startsWith('/admin/pages')?'pages':path.startsWith('/admin/categories')?'categories':path.startsWith('/admin/media')?'media':
 path.startsWith('/admin/portfolio')?'portfolio':path.startsWith('/admin/services')?'services':path.startsWith('/admin/pricing')?'pricing':
 path.startsWith('/admin/faq')?'faq':path.startsWith('/admin/testimonials')?'testimonials':path.startsWith('/admin/messages')?'messages':
-path.startsWith('/admin/activity')?'activity':path.startsWith('/admin/trash')?'trash':path.startsWith('/admin/assistant')?'assistant':
+path.startsWith('/admin/marketing')?'marketing':path.startsWith('/admin/activity')?'activity':path.startsWith('/admin/trash')?'trash':path.startsWith('/admin/assistant')?'assistant':
 path.startsWith('/admin/errors')?'errors':path.startsWith('/admin/settings')?(Astro.url.searchParams.get('tab')==='seo'?'seo':'settings'):'';
 ---
 <!doctype html><html lang="fa" dir="rtl"><head>
