@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+const meta = {
+  title: 'حساب کاربری | کافه دانش',
+  description: 'مدیریت حساب کاربری کافه دانش.',
+  path: '/account',
+  noindex: true,
+};
+---
+<BaseLayout meta={meta} current="/account">
+  <section class="section" style="min-height:62vh;padding-block:70px">
+    <div class="container" style="max-width:680px">
+      <div class="card" style="padding:clamp(24px,5vw,40px);border:1px solid var(--line);border-radius:22px">
+        <h1 style="font-size:1.55rem;margin:0 0 22px">حساب کاربری من</h1>
+        <div id="account-loading" style="color:var(--mut)">در حال دریافت اطلاعات حساب…</div>
+        <div id="account-content" hidden>
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">
+            <img id="member-avatar" alt="" width="64" height="64" style="border-radius:50%;object-fit:cover;background:#f1f3f6" />
+            <div><strong id="member-name" style="display:block;font-size:1.1rem"></strong><span id="member-email" style="color:var(--mut);font-size:.9rem;direction:ltr;display:block"></span></div>
+          </div>
+          <p style="color:var(--mut);line-height:1.9">حساب شما با موفقیت به کافه دانش متصل شده است. در حال حاضر اطلاعات پایه حساب در این بخش نمایش داده می‌شود.</p>
+          <button id="member-logout" class="btn btn--outline" type="button" style="margin-top:12px">خروج از حساب</button>
+        </div>
+        <p id="account-error" hidden role="alert" style="color:#b42318"></p>
+      </div>
+    </div>
+  </section>
+  <script>
+    const loading = document.getElementById('account-loading')!;
+    const content = document.getElementById('account-content')!;
+    const error = document.getElementById('account-error')!;
+    fetch('/api/member/me', { cache: 'no-store' }).then(async response => {
+      if (!response.ok) throw new Error('خطا در دریافت حساب');
+      return response.json();
+    }).then(data => {
+      if (!data.logged) { location.replace('/login'); return; }
+      document.getElementById('member-name')!.textContent = data.user.name || 'کاربر کافه دانش';
+      document.getElementById('member-email')!.textContent = data.user.email || '';
+      const avatar = document.getElementById('member-avatar') as HTMLImageElement;
+      if (data.user.avatar) { avatar.src = data.user.avatar; avatar.referrerPolicy = 'no-referrer'; }
+      else avatar.hidden = true;
+      loading.hidden = true;
+      content.hidden = false;
+    }).catch(() => {
+      loading.hidden = true;
+      error.textContent = 'دریافت اطلاعات حساب ناموفق بود. لطفاً دوباره وارد شوید.';
+      error.hidden = false;
+    });
+    document.getElementById('member-logout')?.addEventListener('click', async () => {
+      await fetch('/api/member/logout', { method: 'POST' });
+      location.replace('/');
+    });
+  </script>
+</BaseLayout>
