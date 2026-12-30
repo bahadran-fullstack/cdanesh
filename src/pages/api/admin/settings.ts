@@ -55,8 +55,22 @@ export const PUT: APIRoute = async (ctx) => {
       const clarity = String(marketing.clarityProjectId || '').trim();
       if (ga4 && !/^G-[A-Z0-9]+$/.test(ga4)) return fail('شناسه GA4 باید با G- شروع شود', 'VALIDATION');
       if (clarity && !/^[a-z0-9]{6,32}$/i.test(clarity)) return fail('شناسه Clarity معتبر نیست', 'VALIDATION');
+      if (marketing.enableGA4 === true && !ga4) return fail('برای فعال‌سازی GA4 ابتدا Measurement ID را وارد کنید', 'VALIDATION');
+      if (marketing.enableClarity === true && !clarity) return fail('برای فعال‌سازی Clarity ابتدا Project ID را وارد کنید', 'VALIDATION');
       if (!Array.isArray(marketing.utmLinks)) return fail('فهرست لینک‌های UTM معتبر نیست', 'VALIDATION');
       if (marketing.utmLinks.length > 200) return fail('حداکثر ۲۰۰ لینک UTM قابل نگهداری است', 'VALIDATION');
+      for (const item of marketing.utmLinks) {
+        try {
+          const url = new URL(String(item?.url || ''));
+          if (!['http:', 'https:'].includes(url.protocol)) throw new Error('protocol');
+          for (const key of ['source', 'medium', 'campaign']) {
+            if (typeof item?.[key] !== 'string' || !item[key].trim() || item[key].length > 160) throw new Error(key);
+          }
+          if (typeof item?.id !== 'string' || item.id.length > 80) throw new Error('id');
+        } catch {
+          return fail('یکی از لینک‌های UTM یا مشخصات آن معتبر نیست', 'VALIDATION');
+        }
+      }
     }
 
     await saveSiteSettings(merged as unknown as Parameters<typeof saveSiteSettings>[0]);
