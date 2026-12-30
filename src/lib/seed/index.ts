@@ -357,6 +357,7 @@ export async function getSiteSettings(): Promise<typeof SETTINGS_SEED> {
     menu: { ...SETTINGS_SEED.menu, ...(stored.menu || {}) },
     footer: { ...SETTINGS_SEED.footer, ...(stored.footer || {}) },
     homepage: { ...SETTINGS_SEED.homepage, ...(stored.homepage || {}) },
+    marketing: { ...SETTINGS_SEED.marketing, ...(stored.marketing || {}) },
   };
   return merged;
 }
