@@ -60,6 +60,14 @@ const extraLd = extraJsonLd.map((j) => JSON.stringify(j));
     <script type="application/ld+json" set:html={orgLd} />
     <script type="application/ld+json" set:html={siteLd} />
     {extraLd.map((j) => <script type="application/ld+json" set:html={j} />)}
+
+    <!-- AdPix tag (ap.js) -->
+    <script is:inline>!function(s){s.ap=s.ap||function(){(s.ap.q=s.ap.q||[]).push(arguments)}}(window);</script>
+    <script is:inline async src="https://cdn.adpix.net/t.js?id=AP-B77C2D67F5&v=4"></script>
+    <script is:inline>
+      ap('init', { id: 'AP-B77C2D67F5', endpoint: 'https://collect.adpix.net' });
+    </script>
+    <!-- End AdPix tag -->
   </head>
   <body>
     <a class="skip-link" href="#main">پرش به محتوای اصلی</a>
