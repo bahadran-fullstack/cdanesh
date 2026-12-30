@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
-import { q1 } from '../../../../../../lib/db';
-import { clearGoogleStateCookie, googleOAuthConfig, issueMemberSession, verifyGoogleIdToken, verifyGoogleState } from '../../../../../../lib/member-auth';
+import { q1 } from '../../../../../lib/db';
+import { clearGoogleStateCookie, googleOAuthConfig, issueMemberSession, verifyGoogleIdToken, verifyGoogleState } from '../../../../../lib/member-auth';
 
 export const prerender = false;
 export const GET: APIRoute = async ({ request, url, redirect }) => {
