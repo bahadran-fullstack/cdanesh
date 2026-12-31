@@ -27,6 +27,15 @@ export async function getStaticPaths() {
 const page = await q<PageRow>('SELECT title, slug, excerpt, content, featured_image, seo_title, seo_description FROM pages WHERE slug = $1 AND status = $2', [String(slug), 'published']).then((r) => r[0] ?? null);
 if (!page) return Astro.redirect('/404', 302);
 
+/* slugهای رزروشده: اگر ادمین صفحه‌ای با slug هم‌نام صفحات اصلی/legacy بسازد،
+   نسخهٔ /page/* با noindex منتشر می‌شود تا با صفحه اصلیِ همان مسیر محتوای تکراری ساخته نشود.
+   (sitemap این slugها را در ریشه فهرست می‌کند که به صفحه استاتیک اصلی می‌رسد.) */
+const RESERVED_SLUGS = new Set([
+  'about', 'contact', 'services', 'portfolio', 'blog', 'pricing', 'faq', 'consult', 'privacy', 'terms',
+  'support', 'login', 'account', 'admin', 'admin-dashboard', 'admin-login', 'article', 'request',
+  'e-commerce', 'web-design', 'uiux', 'seo', 'content-production', 'speed-optimization', 'ai-solutions',
+]);
+
 const schema = [{
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
@@ -43,6 +52,7 @@ const schema = [{
     path: `/page/${page.slug}`,
     type: 'website',
     image: page.featured_image || undefined,
+    noindex: RESERVED_SLUGS.has(String(page.slug)),
   }}
   current={`/page/${page.slug}`}
   extraJsonLd={schema}
