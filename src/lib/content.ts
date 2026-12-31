@@ -209,6 +209,7 @@ export const MEGA_GROUPS = [
       { href: '/services/ecommerce', t: 'طراحی فروشگاه اینترنتی', d: 'فروش آنلاین محصولات' },
       { href: '/services/clothing-store', t: 'طراحی سایت پوشاک', d: 'فروشگاه ویژه بوتیک و مزون' },
       { href: '/services/custom-web', t: 'طراحی وب‌سایت اختصاصی', d: 'وب‌اپلیکیشن اختصاصی' },
+      { href: '/services/instagram-business-website', t: 'سایت کسب‌وکار اینستاگرامی', d: 'از پیج تا فروشگاه مستقل' },
       { href: '/services/ui-ux', t: 'طراحی رابط کاربری', d: 'UI/UX؛ مسیر کاربری هدفمند' },
     ],
   },
@@ -236,6 +237,7 @@ export const FOOTER_LINKS = {
     { href: '/services/ecommerce', t: 'طراحی فروشگاه اینترنتی' },
     { href: '/services/clothing-store', t: 'طراحی سایت پوشاک' },
     { href: '/services/custom-web', t: 'طراحی وب‌سایت اختصاصی' },
+    { href: '/services/instagram-business-website', t: 'سایت کسب‌وکار اینستاگرامی' },
     { href: '/services/ui-ux', t: 'طراحی رابط و تجربه کاربری' },
     { href: '/services/seo', t: 'خدمات سئو سایت' },
     { href: '/services/content', t: 'تولید محتوای سایت' },
@@ -315,6 +317,7 @@ export const SERVICE_CARDS = [
   { slug: 'company-website', cat: 'سایت شرکتی', t: 'طراحی سایت شرکتی', d: 'حضور حرفه‌ای برای معرفی خدمات، پروژه‌ها و تیم شرکت شما.' },
   { slug: 'ecommerce', cat: 'فروشگاه اینترنتی', t: 'طراحی فروشگاه اینترنتی', d: 'تجربه خرید روان، درگاه پرداخت و صفحه محصول تبدیل‌محور.' },
   { slug: 'clothing-store', cat: 'تخصص صنعت پوشاک', t: 'طراحی سایت پوشاک', d: 'فروشگاه اینترنتی متناسب با بوتیک، مزون، تولیدی و برند لباس؛ با توجه به رنگ، سایز و مدل فروش.' },
+  { slug: 'instagram-business-website', cat: 'فروشندگان اینستاگرام', t: 'سایت کسب‌وکار اینستاگرامی', d: 'تبدیل پیج اینستاگرام به فروشگاه مستقل با درگاه پرداخت و حضور در گوگل.' },
   { slug: 'custom-web', cat: 'وب‌سایت اختصاصی', t: 'طراحی وب‌سایت اختصاصی', d: 'وب‌اپلیکیشن و سامانه‌های تحت وب با معماری فنی قابل توسعه.' },
   { slug: 'ui-ux', cat: 'تخصص UI/UX', t: 'طراحی رابط و تجربه کاربری', d: 'مسیر کاربر مهندسی می‌شود تا هر صفحه به هدف خودش برسد.' },
   { slug: 'seo', cat: 'خدمت مکمل', t: 'سئو تکنیکال و محتوایی', d: 'زیرساخت فنی استاندارد و انتخاب هوشمندانه کلمات کلیدی.' },
@@ -336,6 +339,7 @@ export const SVC_IMG: Record<string, string> = {
   'content': '/img/ai/svc-content.webp',
   'content-strategy': '/img/ai/svc-content.webp',
   'support': '/img/ai/svc-support.webp',
+  'instagram-business-website': '/img/svc-ecommerce.webp',
 };
 
 export const svcImg = (slug: string): string => SVC_IMG[slug] ?? `/img/svc-${slug}.webp`;

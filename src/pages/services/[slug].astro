@@ -5,13 +5,21 @@ import PageHero from '../../components/PageHero.astro';
 import CtaBand from '../../components/CtaBand.astro';
 import Blocks from '../../components/Blocks.astro';
 import { getServices, getService, SERVICE_CARDS, svcImg } from '../../lib/content';
-import { jsonLdService, jsonLdBreadcrumb } from '../../lib/seo';
+import ServiceFaq from '../../components/ServiceFaq.astro';
+import { jsonLdService, jsonLdBreadcrumb, jsonLdFaq } from '../../lib/seo';
+import faqPages from '../../data/faq-pages.json';
 
 export const prerender = false;
 
 const slug = Astro.params.slug ?? '';
 const svc = getService(slug);
 if (!svc) return Astro.redirect('/404');
+
+/* FAQ صفحه خدمت — از همان منبع faq-pages.json که مدیر می‌تواند ویرایش کند؛
+   هم به‌صورت قابل خزش رندر می‌شود و هم FAQPage Schema آن اضافه می‌شود. */
+interface FaqItem { q: string; a: string; on?: boolean }
+const faqItems = ((faqPages as unknown as Record<string, FaqItem[]>)[svc.slug] || [])
+  .filter((x) => x.on !== false);
 
 const others = SERVICE_CARDS.filter((s) => s.slug !== slug).slice(0, 3);
 const cover = svcImg(svc.slug);
@@ -22,8 +30,14 @@ const meta = {
   path: `/services/${svc.slug}`,
   image: cover,
 };
+
+const extraLd: object[] = [
+  jsonLdService(svc.title, svc.excerpt, meta.path),
+  jsonLdBreadcrumb([{ name: 'خانه', url: '/' }, { name: 'خدمات', url: '/services' }, { name: svc.title, url: meta.path }]),
+];
+if (faqItems.length) extraLd.push(jsonLdFaq(faqItems));
 ---
-<BaseLayout meta={meta} current="/services" extraJsonLd={[jsonLdService(svc.title, svc.excerpt, meta.path), jsonLdBreadcrumb([{ name: 'خانه', url: '/' }, { name: 'خدمات', url: '/services' }, { name: svc.title, url: meta.path }])]}>
+<BaseLayout meta={meta} current="/services" extraJsonLd={extraLd}>>
   <PageHero
     title={svc.title}
     sub={svc.excerpt}
@@ -55,6 +69,15 @@ const meta = {
       </aside>
     </div>
   </section>
+
+  {faqItems.length > 0 && (
+    <section class="section">
+      <div class="container" style="max-width:880px">
+        <h2 style="font-size:1.55rem;margin-bottom:16px">سؤالات متداول</h2>
+        <ServiceFaq pageKey={svc.slug} />
+      </div>
+    </section>
+  )}
 
   <CtaBand />
 </BaseLayout>
