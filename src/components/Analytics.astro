@@ -1,0 +1,41 @@
+---
+/* ═══ گوگل آنالیتیکس ۴ + رویدادهای تبدیل ═══
+   فقط وقتی متغیر محیطی GA4_MEASUREMENT_ID تنظیم شده باشد لود می‌شود؛
+   بدون آن هیچ درخواستی به گوگل ارسال نمی‌شود (سایت بدون وابستگی کار می‌کند).
+   راه‌اندازی: در Vercel متغیر GA4_MEASUREMENT_ID را با شناسه G-XXXXXXX ست کنید.
+   رویدادها: tel_click، whatsapp_click، telegram_click، cta_click (مشاوره/تماس)، form_submit */
+const gaId = import.meta.env.GA4_MEASUREMENT_ID;
+---
+{gaId && (
+  <>
+    <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>
+    <script is:inline define:vars={{ gaId }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', gaId, { anonymize_ip: true });
+    </script>
+    <script is:inline>
+      (function () {
+        if (window.__cdaneshTracking) return;
+        window.__cdaneshTracking = true;
+        var send = function (name, params) {
+          if (typeof gtag === 'function') gtag('event', name, params || {});
+        };
+        document.addEventListener('click', function (e) {
+          var a = e.target && e.target.closest ? e.target.closest('a') : null;
+          if (!a) return;
+          var href = a.getAttribute('href') || '';
+          if (href.indexOf('tel:') === 0) send('tel_click', { link_url: href });
+          else if (href.indexOf('https://wa.me') === 0) send('whatsapp_click', { link_url: href });
+          else if (href.indexOf('https://t.me') === 0) send('telegram_click', { link_url: href });
+          else if (href.indexOf('/consult') === 0 || href.indexOf('/contact') === 0) send('cta_click', { link_url: href });
+        }, { passive: true });
+        document.addEventListener('submit', function (e) {
+          var t = e.target;
+          send('form_submit', { form_id: (t && t.id) || 'form' });
+        }, { passive: true });
+      })();
+    </script>
+  </>
+)}
