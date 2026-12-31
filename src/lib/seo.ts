@@ -30,6 +30,11 @@ export function jsonLdOrganization() {
     alternateName: 'Cafe Danesh',
     url: SITE.url,
     logo: `${SITE.url}/img/logo.svg`,
+    sameAs: [
+      'https://www.instagram.com/cafedaneesh/',
+      'https://t.me/Bahadoranr',
+      'https://github.com/bahadran-fullstack',
+    ],
     description: 'کافه دانش (Cafe Danesh) استودیو تخصصی طراحی و توسعه وب‌سایت است؛ طراحی سایت شرکتی، فروشگاه اینترنتی و وب‌سایت اختصاصی. خدمات سئو و تولید محتوا نیز به‌عنوان خدمات مکمل برای رشد و نگهداشت سایت ارائه می‌شوند.',
     email: SITE.email,
     telephone: SITE.phoneIntl,
