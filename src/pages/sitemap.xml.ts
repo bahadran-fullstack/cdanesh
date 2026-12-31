@@ -35,6 +35,9 @@ export async function GET() {
   pages.forEach((page) => add(`/${page.slug}`));
   services.forEach((service) => add(`/services/${service.slug}`));
   portfolio.forEach((item) => add(`/portfolio/${item.slug}`));
+  // نمونه‌کارهای مفهومیِ صفحات مستقل (فایل‌های استاتیک legacy) — صفحات واقعی و قابل ایندکس
+  const legacyPortfolioSlugs = ['portfolio-arman', 'portfolio-mehr', 'portfolio-negar', 'portfolio-rosa', 'portfolio-goldast', 'portfolio-daneshvar'];
+  legacyPortfolioSlugs.forEach((slug) => add(`/${slug}`));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries.join('')}</urlset>`;
   return new Response(xml, {
